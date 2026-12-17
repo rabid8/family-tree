@@ -326,6 +326,10 @@ function route(a,b){const prev=new Map([[a,null]]);const q=[a];
   while(q.length){const x=q.shift();if(x===b)break;
     for(const [y,t] of [...par(x).map(y=>[y,'p']),...kids(x).map(y=>[y,'c']),...sps(x).map(y=>[y,'s'])])if(!prev.has(y)){prev.set(y,[x,t]);q.push(y)}}
   if(!prev.has(b))return null;const out=[];let x=b;while(x!==a){const [px,t]=prev.get(x);out.unshift({id:x,t});x=px}return out}
+/* e.g. Sister's husband's brother: a parent step followed by a child step becomes brother/sister */
+function chainWords(steps){if(steps.length>6)return'Related through marriage';const w=[];
+  for(let i=0;i<steps.length;i++){const s=steps[i],nx=steps[i+1];if(s.t==='p'&&nx&&nx.t==='c'){w.push(P[nx.id].g==='f'?'sister':'brother');i++}else w.push(STEP[s.t][P[s.id].g])}
+  return cap(w.join('’s '))}
 const relCache=new Map();
 /* How b is related to a: en = English word, np = what a calls b in Nepali, steps = path from a to b, common = shared ancestor */
 function relBetween(a,b){
@@ -337,7 +341,7 @@ function relBetween(a,b){
       en=cap(term(r.da,r.db,P[b].g));if(r.da===1&&r.db===1&&old!==null)en=(old?'Older ':'Younger ')+term(1,1,P[b].g);
       np=nepali(r.da,r.db,P[b].g,sideOf(a,r.c,r.da),r.da===1&&r.db===2?sideOf(b,r.c,r.db):null,old);if(r.da&&r.db)common=r.c}
     else if(sps(a).includes(b)){en=P[b].g==='f'?'Wife':'Husband';np=P[b].g==='f'?'Shrimati (wife)':'Shriman (husband)'}
-    else{const l=inlaw(a,b);if(l){en=l.en;np=l.np}else en=steps.length?'Related through marriage':'No link found yet'}
+    else{const l=inlaw(a,b);if(l){en=l.en;np=l.np}else en=steps.length?chainWords(steps):'No link found yet'}
     out={en,np,steps,common}}
   relCache.set(key,out);return out}
 function relation(b){const r=relBetween(me,b);if(r&&r.same)return{...r,en:'You'};return r}
@@ -498,7 +502,8 @@ const whoCap=id=>isYou(id)?'You':label(id);
 const whose=id=>isYou(id)?'your':label(id)+'’s';
 function personHits(s){s=s.trim().toLowerCase();
   const list=s?order.filter(id=>(P[id].name+' '+P[id].alt+' '+label(id)).toLowerCase().includes(s)):order.filter(id=>P[id].name);
-  return list.sort((x,y)=>label(x).localeCompare(label(y))).slice(0,s?12:300)}
+  const sc=id=>{const l=label(id).toLowerCase(),n=(P[id].name+' '+P[id].alt).toLowerCase();return !s?0:l===s?0:l.startsWith(s)?1:n.includes(s)?2:3};
+  return list.sort((x,y)=>sc(x)-sc(y)||label(x).localeCompare(label(y))).slice(0,s?12:300)}
 function setupPicker(inp,box,onPick){
   const show=()=>{const hits=personHits(inp.dataset.typed==='1'?inp.value:'');
     box.innerHTML=hits.length?hits.map(id=>{const r=relation(id);return`<button type="button" data-pk="${esc(id)}"><span>${esc(label(id))}</span><small>${esc(r?(id===me?'You':r.en):'')}</small></button>`}).join(''):'<div class="pkempty">No one by that name</div>';
