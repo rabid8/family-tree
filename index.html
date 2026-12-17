@@ -186,7 +186,7 @@ aside:empty{display:none}
 .cval{font:700 20px/1.3 ui-monospace,Consolas,monospace;letter-spacing:.08em;margin:4px 0}
 .code .acts{margin-top:8px}.code .btn{min-height:34px;font-size:13px;padding:0 10px}
 .vlog{display:grid;gap:6px;margin-top:8px;max-height:360px;overflow-y:auto}
-.vrow{display:grid;grid-template-columns:1fr auto;gap:0 8px;border-bottom:1px solid var(--edge);padding:6px 0;font-size:14px}.vrow .sub{grid-column:1/-1;font-size:12px}
+.vlrow{display:grid;grid-template-columns:1fr auto;gap:0 8px;border-bottom:1px solid var(--edge);padding:6px 0;font-size:14px}.vlrow .sub{grid-column:1/-1;font-size:12px}
 .mems{display:grid;gap:8px;margin:14px 0}.mem{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.mem .em{flex:1 1 160px;overflow-wrap:anywhere}.mem select{min-height:40px;border-radius:10px;border:1px solid var(--edge);background:var(--bg);padding:0 8px}.mem .btn{min-height:40px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:14px;font-size:15px;z-index:50;display:none;max-width:90vw}
 #loading{padding:80px 20px;text-align:center;color:var(--mute)}
@@ -723,7 +723,7 @@ async function editorsPanel(){
     <div><label for="cd-days">Code works for</label><select id="cd-days"><option value="1">1 day</option><option value="7">1 week</option><option value="30" selected>1 month</option><option value="365">1 year</option><option value="0">No end date</option></select></div></div>
     <div class="acts"><button class="btn pri" type="submit">Make code</button></div></form>
    <h3 class="ah">Recent visits <span class="sub">${visits.length} in total</span></h3>
-   <div class="vlog">${visits.slice(0,60).map(v=>`<div class="vrow"><b>${esc(v.name||'?')}</b><span>${when(v.at)}</span><span class="sub">${esc(v.kind||'')} · ${esc(v.os||'')} · ${esc(v.browser||'')} · ${esc(tzPlace(v.tz))}${v.via==='google'?' · Google sign-in':''}</span></div>`).join('')||'<div class="sub">No visits yet.</div>'}</div>`;
+   <div class="vlog">${visits.slice(0,60).map(v=>`<div class="vlrow"><b>${esc(v.name||'?')}</b><span>${when(v.at)}</span><span class="sub">${esc(v.kind||'')} · ${esc(v.os||'')} · ${esc(v.browser||'')} · ${esc(tzPlace(v.tz))}${v.via==='google'?' · Google sign-in':''}</span></div>`).join('')||'<div class="sub">No visits yet.</div>'}</div>`;
   const row=m=>`<div class="mem"><span class="em">${esc(m.em)}</span>
     <select data-mem-role="${esc(m.em)}" aria-label="Access for ${esc(m.em)}"><option value="view"${m.role==='view'?' selected':''}>Can view</option><option value="edit"${m.role==='edit'?' selected':''}>Can edit</option></select>
     <button class="btn bad" type="button" data-mem-rm="${esc(m.em)}">Remove</button></div>`;
