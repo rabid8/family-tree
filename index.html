@@ -174,6 +174,19 @@ form .ck input{width:20px;height:20px}
 .li.me .who{color:var(--blue)}
 aside:empty{display:none}
 .gate{max-width:440px;margin:40px auto;text-align:center;padding:10px}.gate .gico{font-size:46px}.gate h2{font:600 28px/1.15 Fraunces,Georgia,serif;margin:8px 0}.gate p{color:var(--mute);margin:0 0 20px}
+.codef{display:flex;flex-direction:column;gap:10px;max-width:320px;margin:0 auto;text-align:left}
+.codef input{height:54px;border-radius:14px;border:1.5px solid var(--edge);background:var(--panel);padding:0 16px;font-size:22px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;text-align:center}
+.codef input:focus{outline:none;border-color:var(--blue)}.codef .btn{min-height:50px;font-size:17px}
+.gsign{margin-top:22px!important;font-size:14px}.linkbtn{border:0;background:none;color:var(--blue);text-decoration:underline;font:inherit;padding:0;cursor:pointer}
+.ah{font-size:16px;margin:22px 0 4px}.ah .sub{font-weight:400;font-size:13px;margin-left:6px}
+.codes{display:grid;gap:10px;margin:12px 0}
+.code{border:1px solid var(--edge);border-radius:14px;padding:12px;background:var(--card)}.code.off{opacity:.6}
+.ctop{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pill{font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--soft)}
+.cval{font:700 20px/1.3 ui-monospace,Consolas,monospace;letter-spacing:.08em;margin:4px 0}
+.code .acts{margin-top:8px}.code .btn{min-height:34px;font-size:13px;padding:0 10px}
+.vlog{display:grid;gap:6px;margin-top:8px;max-height:360px;overflow-y:auto}
+.vrow{display:grid;grid-template-columns:1fr auto;gap:0 8px;border-bottom:1px solid var(--edge);padding:6px 0;font-size:14px}.vrow .sub{grid-column:1/-1;font-size:12px}
 .mems{display:grid;gap:8px;margin:14px 0}.mem{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.mem .em{flex:1 1 160px;overflow-wrap:anywhere}.mem select{min-height:40px;border-radius:10px;border:1px solid var(--edge);background:var(--bg);padding:0 8px}.mem .btn{min-height:40px}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:14px;font-size:15px;z-index:50;display:none;max-width:90vw}
 #loading{padding:80px 20px;text-align:center;color:var(--mute)}
@@ -569,7 +582,7 @@ function act(a,who){
   if(a==='del'){if(!canWrite)return noEdit();if(kids(sel).length){toast('Remove or move their children first.');return}
     $('panel').querySelector('.acts:last-of-type').outerHTML=`<div class="warn">Remove ${esc(label(sel))} from the tree? Their links to other people go too.</div><div class="acts"><button class="btn pri" type="button" data-act="delyes">Yes, remove</button><button class="btn" type="button" data-act="cancel">Keep</button></div>`;return}
   if(a==='delyes')del(sel)}
-$('panel').addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='edf')addEditor();else submit()});
+$('panel').addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='edf')addEditor();else if(e.target.id==='cdf')makeCode();else submit()});
 const docOf=p=>{const{id,...d}=p;if(!d.rank)delete d.rank;return d};
 const saveErr=e=>toast(e&&e.code==='permission-denied'?'Not saved: your account isn’t allowed to edit.':'Not saved: '+(e&&(e.code||e.message)||e));
 async function put(list,removeId){if(!canWrite){noEdit();return false}
@@ -613,15 +626,60 @@ let fs=null,auth=null,F=null,user=null,isOwner=false,isMember=false,isEditor=fal
 function banner(t,btn){const b=$('banner');b.textContent=t||'';
   if(btn){const x=document.createElement('button');x.type='button';x.className='btn pri';x.style.cssText='min-height:34px;margin-left:10px';x.textContent=btn.label;x.onclick=btn.fn;b.appendChild(x)}
   b.style.display=t?'block':'none'}
+/* ---------- access codes: family can open the tree with a code, no Google account ---------- */
+const CODE_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const normCode=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const fmtCode=c=>c.length===8?c.slice(0,4)+'-'+c.slice(4):c;
+const codeLink=c=>location.origin+location.pathname+'#code='+c;
+const tsMs=t=>t?(t.toMillis?t.toMillis():+t):0;
+let pendingCode=null,codeInfo=null,gateErr='',welcomed=false;
+{const m=location.hash.match(/^#code=([A-Za-z0-9-]+)/);if(m){pendingCode=normCode(m[1]);history.replaceState(null,'',location.pathname+location.search)}}
+const introText=()=>'Type the family code '+OWNER_NAME+' gave you, or open the link they sent.';
 function gate(title,text,signIn){
   P={};order=[];gotData=false;relCache.clear();
   if(view!=='x')setView('x',true);
   $('panel').innerHTML='';
-  $('stage').innerHTML=`<div class="gate"><div class="gico">🌳</div><h2>${esc(title)}</h2><p>${esc(text)}</p>${signIn?'<button type="button" class="btn pri" id="gateSign">Sign in with Google</button>':''}</div>`;
-  if(signIn)$('gateSign').onclick=doSignIn}
+  const err=gateErr;gateErr='';
+  $('stage').innerHTML=`<div class="gate"><div class="gico">🌳</div><h2>${esc(title)}</h2><p>${esc(text)}</p>${signIn?`
+   <form id="codeForm" class="codef"><label for="codeIn">Family code</label><input id="codeIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. AB12-CD34"><button type="submit" class="btn pri">Open the tree</button></form>
+   ${err?`<div class="warn">${esc(err)}</div>`:''}
+   <p class="sub gsign">Have a Google account ${esc(OWNER_NAME)} added? <button type="button" class="linkbtn" id="gateSign">Sign in with Google</button></p>
+   <p class="sub" style="font-size:12px">${esc(OWNER_NAME)} can see when the tree is opened with a code, and on what kind of device.</p>`:''}</div>`;
+  if(signIn){$('gateSign').onclick=doSignIn;$('codeForm').onsubmit=e=>{e.preventDefault();useCode($('codeIn').value)}}}
+async function useCode(raw){const c=normCode(raw);if(c.length<6)return toast('Type the code you were given, like AB12-CD34.');
+  if(!auth)return;pendingCode=c;
+  try{if(user&&user.isAnonymous)await onUser(user);else{if(user)await F.signOut(auth);await F.signInAnonymously(auth)}}
+  catch(e){pendingCode=null;gateErr=e.code==='auth/admin-restricted-operation'?'Codes aren’t switched on yet. Ask '+OWNER_NAME+'.':'Could not open the tree ('+(e.code||e.message)+').';gate('This family tree is private',introText(),true)}}
+/* returns true if this browser's code still works */
+async function checkCode(u){
+  const sref=F.doc(fs,'sessions',u.uid);
+  if(pendingCode){const c=pendingCode;pendingCode=null;
+    try{await F.setDoc(sref,{code:c,at:F.serverTimestamp()})}
+    catch(e){gateErr='That code didn’t work. Check it, or ask '+OWNER_NAME+' for a new one.';await F.signOut(auth);return false}}
+  let code=null,d=null;
+  try{const s=await F.getDoc(sref);if(s.exists()){code=s.data().code;const k=await F.getDoc(F.doc(fs,'codes',code));if(k.exists())d=k.data()}}catch(e){}
+  const exp=d&&tsMs(d.expires);
+  if(!d||!d.active||(exp&&exp<Date.now())){gateErr=code?'Your code has expired or been turned off. Ask '+OWNER_NAME+' for a new one.':'';await F.signOut(auth);return false}
+  codeInfo={code,...d};isMember=true;isEditor=d.role==='edit';
+  if(d.person&&store.get('ft-me-code',null)!==code){me=d.person;store.set('ft-me',me);store.set('ft-me-code',code)}
+  if(!welcomed){welcomed=true;setTimeout(()=>toast('Welcome, '+d.name+'!'),600)}
+  return true}
+/* visit log: who opened the tree, when, on what device, roughly where (time zone) */
+let logged=false;
+function deviceInfo(){const ua=navigator.userAgent;
+  const os=/iPhone/.test(ua)?'iPhone':/iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)?'iPad':/Android/.test(ua)?'Android':/Windows/.test(ua)?'Windows':/Mac OS X|Macintosh/.test(ua)?'Mac':/Linux/.test(ua)?'Linux':'Other';
+  const br=/Edg\//.test(ua)?'Edge':/SamsungBrowser/.test(ua)?'Samsung Internet':/FBAN|FBAV/.test(ua)?'Facebook app':/Instagram/.test(ua)?'Instagram app':/Viber/.test(ua)?'Viber':/CriOS|Chrome\//.test(ua)?'Chrome':/FxiOS|Firefox\//.test(ua)?'Firefox':/Safari\//.test(ua)?'Safari':'Other';
+  const kind=/iPhone|Android.+Mobile/.test(ua)?'Phone':/iPad|Android/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)?'Tablet':'Computer';
+  let tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}
+  return{kind,os,browser:br,tz,lang:(navigator.language||'').slice(0,20),screen:screen.width+'×'+screen.height}}
+async function logVisit(u){if(logged||!u||isOwner)return;logged=true;
+  try{await F.setDoc(F.doc(F.collection(fs,'visits')),{uid:u.uid,code:codeInfo?codeInfo.code:'',name:codeInfo?String(codeInfo.name||'').slice(0,80):String(u.email||'').slice(0,120),via:codeInfo?'code':'google',at:F.serverTimestamp(),...deviceInfo()})}catch(e){}}
+const tzPlace=tz=>{const m={'Asia/Kathmandu':'Nepal','Asia/Katmandu':'Nepal','Asia/Kolkata':'India','Asia/Calcutta':'India','Asia/Dubai':'UAE','Asia/Qatar':'Qatar','Asia/Riyadh':'Saudi Arabia','Asia/Tokyo':'Japan','Asia/Seoul':'South Korea','Europe/London':'UK','America/New_York':'US East','America/Chicago':'US Central','America/Los_Angeles':'US West','America/Toronto':'Canada'};
+  if(m[tz])return m[tz];if(/^Australia\//.test(tz))return'Australia ('+tz.split('/')[1].replace(/_/g,' ')+')';return tz?tz.split('/').pop().replace(/_/g,' '):'Unknown'};
+const when=t=>{const ms=tsMs(t);return ms?new Date(ms).toLocaleString(undefined,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}):'just now'};
 function updateAuthUI(){
   const b=$('authBtn');b.hidden=!auth;
-  b.textContent=user?'Sign out':'Sign in';b.title=user?('Signed in as '+(user.email||'')):'Sign in with Google';
+  b.textContent=user?'Sign out':'Sign in';b.title=user?(user.isAnonymous?'Using the family code for '+(codeInfo&&codeInfo.name||''):'Signed in as '+(user.email||'')):'Sign in with Google';
   $('edBtn').hidden=!isOwner;
   canWrite=!!(user&&isEditor&&gotData);
   if(emptyDb&&isOwner)banner('The tree is empty. Load the starting tree from the people.json file on your computer:',{label:'Choose file…',fn:()=>$('seedFile').click()});
@@ -641,12 +699,38 @@ async function editorsPanel(){
   const pn=$('panel');pn.innerHTML='<h2>Family access</h2><div class="sub">Loading…</div>';
   let list=[];try{const s=await F.getDocs(F.collection(fs,'members'));list=s.docs.map(d=>({em:d.id,role:d.data().role})).sort((a,b)=>a.em.localeCompare(b.em))}
   catch(e){pn.innerHTML='<h2>Family access</h2><div class="warn">Could not read the list: '+esc(e.code||e.message)+'</div>';return}
+  let codes=[],uses={},visits=[];
+  try{codes=(await F.getDocs(F.collection(fs,'codes'))).docs.map(d=>({id:d.id,...d.data()}));
+    (await F.getDocs(F.collection(fs,'sessions'))).docs.forEach(d=>{const c=d.data().code;uses[c]=(uses[c]||0)+1});
+    visits=(await F.getDocs(F.collection(fs,'visits'))).docs.map(d=>d.data()).sort((a,b)=>tsMs(b.at)-tsMs(a.at))}catch(e){}
+  const vByCode={};visits.forEach(v=>{if(v.code){(vByCode[v.code]=vByCode[v.code]||[]).push(v)}});
+  codes.sort((a,b)=>tsMs(b.created)-tsMs(a.created));
   if(!mode||mode.kind!=='editors')return;
+  const st=c=>{const e=tsMs(c.expires);return !c.active?'Off':e&&e<Date.now()?'Expired':'On'};
+  const crow=c=>`<div class="code ${st(c)!=='On'?'off':''}">
+    <div class="ctop"><b>${esc(c.name)}</b><span class="pill">${st(c)}</span></div>
+    <div class="cval">${fmtCode(c.id)}</div>
+    <div class="sub">${c.role==='edit'?'Can view and edit':'Can view'} · ${tsMs(c.expires)?'until '+new Date(tsMs(c.expires)).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'no end date'}${c.person&&P[c.person]?' · is '+esc(label(c.person)):''}</div>
+    <div class="sub">${(vByCode[c.id]||[]).length?`Opened ${vByCode[c.id].length} time${vByCode[c.id].length===1?'':'s'} on ${uses[c.id]||1} device${(uses[c.id]||1)===1?'':'s'} · last ${when(vByCode[c.id][0].at)}, ${esc(vByCode[c.id][0].kind)} in ${esc(tzPlace(vByCode[c.id][0].tz))}`:'Not used yet'}</div>
+    <div class="acts"><button class="btn pri" type="button" data-code-share="${c.id}">Send link</button><button class="btn" type="button" data-code-tog="${c.id}">${c.active?'Turn off':'Turn on'}</button><button class="btn" type="button" data-code-ext="${c.id}">+30 days</button><button class="btn bad" type="button" data-code-rm="${c.id}">Delete</button></div></div>`;
+  const people=order.filter(id=>P[id].name).sort((a,b)=>label(a).localeCompare(label(b)));
+  const codesHTML=`<h3 class="ah">Family codes <span class="sub">no Google account needed</span></h3>
+   <p class="sub">Make a code for someone and send them the link. They tap it and the tree opens. Turn a code off any time and it stops working straight away.</p>
+   <div class="codes">${codes.map(crow).join('')||'<div class="sub">No codes yet.</div>'}</div>
+   <form id="cdf"><label for="cd-name">Who is the code for?</label><input id="cd-name" required maxlength="80" placeholder="e.g. Deepika" autocomplete="off">
+    <label for="cd-person">Which person in the tree are they? (so the tree says “you” for them)</label><select id="cd-person"><option value="">Not set</option>${people.map(id=>`<option value="${esc(id)}">${esc(label(id))}</option>`).join('')}</select>
+    <div class="two"><div><label for="cd-role">They can</label><select id="cd-role"><option value="view">View</option><option value="edit">View and edit</option></select></div>
+    <div><label for="cd-days">Code works for</label><select id="cd-days"><option value="1">1 day</option><option value="7">1 week</option><option value="30" selected>1 month</option><option value="365">1 year</option><option value="0">No end date</option></select></div></div>
+    <div class="acts"><button class="btn pri" type="submit">Make code</button></div></form>
+   <h3 class="ah">Recent visits <span class="sub">${visits.length} in total</span></h3>
+   <div class="vlog">${visits.slice(0,60).map(v=>`<div class="vrow"><b>${esc(v.name||'?')}</b><span>${when(v.at)}</span><span class="sub">${esc(v.kind||'')} · ${esc(v.os||'')} · ${esc(v.browser||'')} · ${esc(tzPlace(v.tz))}${v.via==='google'?' · Google sign-in':''}</span></div>`).join('')||'<div class="sub">No visits yet.</div>'}</div>`;
   const row=m=>`<div class="mem"><span class="em">${esc(m.em)}</span>
     <select data-mem-role="${esc(m.em)}" aria-label="Access for ${esc(m.em)}"><option value="view"${m.role==='view'?' selected':''}>Can view</option><option value="edit"${m.role==='edit'?' selected':''}>Can edit</option></select>
     <button class="btn bad" type="button" data-mem-rm="${esc(m.em)}">Remove</button></div>`;
   pn.innerHTML=`<h2>Family access</h2>
-   <p class="sub">The tree is private. Only the people below can open it, after signing in with that Google account.</p>
+   <p class="sub">The tree is private. Only people with a family code, or a Google account listed here, can open it.</p>
+   ${codesHTML}
+   <h3 class="ah">Google accounts</h3>
    <div class="mems"><div class="mem"><span class="em">${esc(user&&user.email||"")}</span><span class="sub">Owner (you)</span></div>
     ${list.map(row).join('')}${list.length?'':'<div class="sub">No one else yet.</div>'}</div>
    <form id="edf"><label for="ed-email">Add a family member’s Google (Gmail) address</label><input id="ed-email" type="email" required placeholder="name@gmail.com" autocomplete="off">
@@ -657,6 +741,26 @@ async function addEditor(){
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em))return toast('That doesn’t look like an email address.');
   try{await F.setDoc(F.doc(fs,'members',em),{role,added:F.serverTimestamp()});toast(em+' can now '+(role==='edit'?'view and edit':'view')+' after signing in.');editorsPanel()}
   catch(e){toast('Could not add: '+(e.code||e.message))}}
+async function makeCode(){const name=($('cd-name').value||'').trim();if(!name)return toast('Type who the code is for.');
+  let c='';for(const x of crypto.getRandomValues(new Uint32Array(8)))c+=CODE_ABC[x%CODE_ABC.length];
+  const days=+$('cd-days').value;
+  const data={name:name.slice(0,80),person:$('cd-person').value||'',role:$('cd-role').value==='edit'?'edit':'view',active:true,expires:days?F.Timestamp.fromMillis(Date.now()+days*864e5):null,created:F.serverTimestamp()};
+  try{await F.setDoc(F.doc(fs,'codes',c),data);toast('Code '+fmtCode(c)+' made for '+data.name+'. Tap “Send link” to send it.');editorsPanel()}
+  catch(e){toast('Could not make the code: '+(e.code||e.message))}}
+async function shareCode(c){const d=(await F.getDoc(F.doc(fs,'codes',c))).data()||{};const url=codeLink(c);
+  const text='Here’s our family tree'+(d.name?', '+d.name:'')+'. Tap the link to open it (family code '+fmtCode(c)+').';
+  if(navigator.share){try{await navigator.share({title:'Family tree',text,url});return}catch(e){if(e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(text+'\n'+url);toast('Link copied. Paste it into a message (Viber, WhatsApp, Messenger…).')}
+  catch(e){prompt('Copy this link and send it:',url)}}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-code-share],[data-code-tog],[data-code-ext],[data-code-rm]');if(!b||!isOwner)return;
+  const ds=b.dataset,c=ds.codeShare||ds.codeTog||ds.codeExt||ds.codeRm,ref=F.doc(fs,'codes',c);
+  try{
+    if(ds.codeShare)return shareCode(c);
+    const d=(await F.getDoc(ref)).data();if(!d)return editorsPanel();
+    if(ds.codeTog){await F.setDoc(ref,{...d,active:!d.active});toast(d.active?'Code turned off. It stops working now.':'Code turned on.')}
+    if(ds.codeExt){await F.setDoc(ref,{...d,active:true,expires:F.Timestamp.fromMillis(Math.max(Date.now(),tsMs(d.expires)||Date.now())+30*864e5)});toast('Code now works for 30 more days.')}
+    if(ds.codeRm){if(!confirm('Delete the code for '+d.name+'? Anyone using it loses access.'))return;await F.deleteDoc(ref);toast('Code deleted.')}
+    editorsPanel()}catch(err){toast('Could not change the code: '+(err.code||err.message))}});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-mem-rm]');if(!b)return;
   try{await F.deleteDoc(F.doc(fs,'members',b.dataset.memRm));toast('Removed '+b.dataset.memRm+'.');editorsPanel()}catch(err){toast('Could not remove: '+(err.code||err.message))}});
 document.addEventListener('change',async e=>{const s=e.target.closest('[data-mem-role]');if(!s)return;
@@ -680,19 +784,23 @@ gate('Kattel family tree','Loading…',false);
     const [appM,fsM,auM]=await Promise.all(['firebase-app.js','firebase-firestore.js','firebase-auth.js'].map(f=>import(FBV+f)));
     F={...fsM,...auM};
     const app=appM.initializeApp(CFG.firebase);fs=fsM.getFirestore(app);auth=auM.getAuth(app);
-    auM.onAuthStateChanged(auth,async u=>{
-      connecting=false;user=u;isOwner=false;isMember=false;isEditor=false;mode=null;emptyDb=false;banner('');
+    auM.onAuthStateChanged(auth,onUser);
+  }catch(e){gate('Couldn’t load','Could not start the connection ('+(e&&e.message||e)+'). Try reloading the page.',false)}
+})();
+async function onUser(u){const fsM=F;
+      connecting=false;user=u;isOwner=false;isMember=false;isEditor=false;mode=null;emptyDb=false;codeInfo=null;banner('');
       if(unsub){unsub();unsub=null}
-      if(u&&u.email&&u.emailVerified){const em=u.email.toLowerCase();try{await fsM.getDocs(fsM.query(fsM.collection(fs,'members'),fsM.limit(1)));isOwner=true}catch(e){isOwner=false}
+      if(u&&u.isAnonymous){if(!(await checkCode(u)))return}
+      else if(u&&pendingCode){await F.signOut(auth);return}
+      else if(u&&u.email&&u.emailVerified){const em=u.email.toLowerCase();try{await fsM.getDocs(fsM.query(fsM.collection(fs,'members'),fsM.limit(1)));isOwner=true}catch(e){isOwner=false}
         if(isOwner){isMember=isEditor=true}
         else{try{const d=await fsM.getDoc(fsM.doc(fs,'members',em));if(d.exists()){isMember=true;isEditor=d.data().role==='edit'}}catch(e){}}}
       updateAuthUI();
-      if(!u)return gate('This family tree is private','Sign in with your Google account to see it. Only family members Bikalpa has added can open it.'.replace('Bikalpa',OWNER_NAME),true);
+      if(!u){if(pendingCode){F.signInAnonymously(auth).catch(e=>{pendingCode=null;gateErr='Could not open the tree ('+(e.code||e.message)+').';gate('This family tree is private',introText(),true)});return}
+        return gate('This family tree is private',introText(),true)}
       if(!isMember)return gate('You don’t have access yet','You’re signed in as '+u.email+'. Ask '+OWNER_NAME+' to add this address, then reload the page.',false);
       $('stage').innerHTML='<div id="loading">Loading the family tree…</div>';
-      subscribe()});
-  }catch(e){gate('Couldn’t load','Could not start the connection ('+(e&&e.message||e)+'). Try reloading the page.',false)}
-})();
+      subscribe();logVisit(u)}
 }
 </script>
 </body>
