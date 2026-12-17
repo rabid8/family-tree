@@ -254,10 +254,10 @@ function elder(x,y){if(!P[x]||!P[y]||!P[x].rank||!P[y].rank||P[x].rank===P[y].ra
 function viaParent(a,c,da){for(const p of par(a)){if(p===c)return p;const u=ups(p);if(u.has(c)&&u.get(c)===da-1)return p}return null}
 const par=id=>P[id]?P[id].parents.filter(x=>P[x]):[];
 const sps=id=>P[id]?P[id].spouses.filter(x=>P[x]):[];
-function label(id){const p=P[id];if(!p)return'';if(p.name)return p.name;
-  const ps=par(id);if(ps.length)return(p.g==='f'?'Daughter of ':'Son of ')+(P[ps[0]].name||'…');
-  const s=sps(id);if(s.length)return(p.g==='f'?'Wife of ':'Husband of ')+(P[s[0]].name||'…');return'Name unknown'}
-function first(id){return P[id].name?P[id].name.split(/\s+/)[0]:label(id)}
+function label(id){const p=P[id];if(!p)return'';if(p.name)return p.name;if(p.alt)return p.alt;
+  const ps=par(id);if(ps.length)return(p.g==='f'?'Daughter of ':'Son of ')+(P[ps[0]].name||P[ps[0]].alt||'…');
+  const s=sps(id);if(s.length)return(p.g==='f'?'Wife of ':'Husband of ')+(P[s[0]].name||P[s[0]].alt||'…');return'Name unknown'}
+function first(id){return P[id].name?P[id].name.split(/\s+/)[0]:P[id].alt||label(id)}
 function initials(id){const p=P[id];if(!p.name)return p.g==='f'?'F':'M';const w=p.name.split(/\s+/);return(w[0][0]+(w[1]?w[1][0]:'')).toUpperCase()}
 const hashOf=id=>id.replace(/_/g,'-');
 const idOfHash=h=>order.find(id=>hashOf(id)===h);
