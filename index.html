@@ -246,8 +246,12 @@ let openL=new Set(store.get('ft-open',[]));
 
 /* ---------- data helpers ---------- */
 const arr=a=>Array.isArray(a)?a.filter(x=>typeof x==='string'):[];
-function norm(id,d){return{id,name:String(d.name||'').trim(),alt:String(d.alt||''),g:d.g==='f'?'f':'m',parents:arr(d.parents),spouses:arr(d.spouses),born:String(d.born||''),died:String(d.died||''),place:String(d.place||''),notes:String(d.notes||''),unsure:!!d.unsure,o:typeof d.o==='number'?d.o:0}}
-const kids=id=>order.filter(k=>P[k].parents.includes(id));
+function norm(id,d){return{id,name:String(d.name||'').trim(),alt:String(d.alt||''),g:d.g==='f'?'f':'m',parents:arr(d.parents),spouses:arr(d.spouses),born:String(d.born||''),died:String(d.died||''),place:String(d.place||''),notes:String(d.notes||''),unsure:!!d.unsure,o:typeof d.o==='number'?d.o:0,rank:Number.isInteger(d.rank)&&d.rank>0?d.rank:0}}
+const kids=id=>order.filter(k=>P[k].parents.includes(id)).sort((x,y)=>(P[x].rank||99)-(P[y].rank||99));
+/* birth order: true if x is older than y, false if younger, null if not known (needs a shared parent and both set) */
+function elder(x,y){if(!P[x]||!P[y]||!P[x].rank||!P[y].rank||P[x].rank===P[y].rank)return null;if(!par(x).some(p=>par(y).includes(p)))return null;return P[x].rank<P[y].rank}
+/* a's parent through whom a descends from c (c is da generations up) */
+function viaParent(a,c,da){for(const p of par(a)){if(p===c)return p;const u=ups(p);if(u.has(c)&&u.get(c)===da-1)return p}return null}
 const par=id=>P[id]?P[id].parents.filter(x=>P[x]):[];
 const sps=id=>P[id]?P[id].spouses.filter(x=>P[x]):[];
 function label(id){const p=P[id];if(!p)return'';if(p.name)return p.name;
@@ -278,16 +282,16 @@ function term(da,db,g){const f=g==='f';
   const deg=Math.min(da,db)-1,rem=Math.abs(da-db);
   return(ORD[deg]||deg+'th')+' cousin'+(rem?' '+(rem===1?'once':rem===2?'twice':rem+' times')+' removed':'')}
 function sideOf(a,c,da){if(da<1)return null;for(const p of par(a)){if(p===c)return P[p].g;const u=ups(p);if(u.has(c)&&u.get(c)===da-1)return P[p].g}return null}
-function nepali(da,db,g,side,kidSide){const f=g==='f';
+function nepali(da,db,g,side,kidSide,old){const f=g==='f';
   if(!da&&db===1)return f?'Chhori':'Chhora';
   if(!da&&db===2)return f?'Natini':'Nati';
   if(!da&&db===3)return f?'Panatini':'Panati';
   if(!db&&da===1)return f?'Aama':'Buwa';
   if(!db&&da===2)return f?'Hajuraama':'Hajurbuwa';
   if(!db&&da===3)return f?'Jiju aama':'Jiju buwa';
-  if(da===1&&db===1)return f?'Didi (if older) or Bahini (if younger)':'Dai (if older) or Bhai (if younger)';
+  if(da===1&&db===1){if(old===true)return f?'Didi':'Dai';if(old===false)return f?'Bahini':'Bhai';return f?'Didi (if older) or Bahini (if younger)':'Dai (if older) or Bhai (if younger)'}
   if(da===1&&db===2){if(kidSide==='m')return f?'Bhatiji':'Bhatija';if(kidSide==='f')return f?'Bhanji':'Bhanja';return f?'Bhatiji or Bhanji':'Bhatija or Bhanja'}
-  if(da===2&&db===1){if(side==='m')return f?'Phupu':'Thulobuwa (if older than your father) or Kaka (if younger)';if(side==='f')return f?'Thulima (if older than your mother) or Sanima (if younger)':'Mama';return f?'Phupu or Thulima/Sanima':'Kaka/Thulobuwa or Mama'}
+  if(da===2&&db===1){if(side==='m')return f?'Phupu':old===true?'Thulobuwa':old===false?'Kaka':'Thulobuwa (if older than your father) or Kaka (if younger)';if(side==='f')return f?(old===true?'Thulima':old===false?'Sanima':'Thulima (if older than your mother) or Sanima (if younger)'):'Mama';return f?'Phupu or Thulima/Sanima':'Kaka/Thulobuwa or Mama'}
   if(da===1&&db===3)return f?'Natini':'Nati';
   if(da===3&&db===1)return f?'Hajuraama (grandparent’s sister)':'Hajurbuwa (grandparent’s brother)';
   if(da===db&&da>1)return f?'Didi or Bahini (cousin)':'Dai or Bhai (cousin)';
@@ -299,9 +303,9 @@ function inlaw(a,b){
   for(const s of sps(b)){const r=blood(a,s);if(!r)continue;const t=term(r.da,r.db,P[s].g);let en=null,np='';
     if(!r.da&&r.db===1){en=fb?'Daughter-in-law':'Son-in-law';np=fb?'Buhari':'Jwai'}
     else if(!r.da&&r.db===2){en=fb?'Granddaughter-in-law':'Grandson-in-law';np=fb?'Nati buhari':'Natini jwai'}
-    else if(r.da===1&&r.db===1){en=fb?'Sister-in-law (brother’s wife)':'Brother-in-law (sister’s husband)';np=fb?'Bhauju (older brother’s wife) or Buhari (younger brother’s wife)':'Bhinaju (older sister’s husband) or Jwai (younger sister’s husband)'}
+    else if(r.da===1&&r.db===1){const o=elder(s,a);en=fb?'Sister-in-law (brother’s wife)':'Brother-in-law (sister’s husband)';np=fb?(o===true?'Bhauju':o===false?'Buhari':'Bhauju (older brother’s wife) or Buhari (younger brother’s wife)'):(o===true?'Bhinaju':o===false?'Jwai':'Bhinaju (older sister’s husband) or Jwai (younger sister’s husband)')}
     else if(r.da===1&&r.db===2){en=fb?'Nephew’s wife':'Niece’s husband';np=fb?'Buhari':'Jwai'}
-    else if(r.da===2&&r.db===1){const side=sideOf(a,r.c,2);en=fb?'Aunt (uncle’s wife)':'Uncle (aunt’s husband)';if(side==='m')np=fb?'Thulima or Kaki':'Phupaju';else if(side==='f')np=fb?'Maiju':'Thulobuwa or Sanobuwa';else np=fb?'Kaki or Maiju':'Phupaju'}
+    else if(r.da===2&&r.db===1){const side=sideOf(a,r.c,2);en=fb?'Aunt (uncle’s wife)':'Uncle (aunt’s husband)';const o=elder(s,viaParent(a,r.c,2));if(side==='m')np=fb?(o===true?'Thulima':o===false?'Kaki':'Thulima or Kaki'):'Phupaju';else if(side==='f')np=fb?'Maiju':(o===true?'Thulobuwa':o===false?'Sanobuwa':'Thulobuwa or Sanobuwa');else np=fb?'Kaki or Maiju':'Phupaju'}
     else if(r.da===3&&r.db===1){en=fb?'Great-aunt (great-uncle\u2019s wife)':'Great-uncle (great-aunt\u2019s husband)';np=fb?'Hajuraama':'Hajurbuwa'}
     else if(r.da===r.db&&r.da>1){en=fb?'Cousin’s wife':'Cousin’s husband';np=fb?'Bhauju or Buhari':'Bhinaju or Jwai'}
     else if(!r.db&&r.da){en=r.da===1?(fb?'Stepmother':'Stepfather'):(fb?'Grandmother (by marriage)':'Grandfather (by marriage)');np=r.da===1?(fb?'Aama':'Buwa'):r.da===2?(fb?'Hajuraama':'Hajurbuwa'):''}
@@ -311,9 +315,10 @@ function inlaw(a,b){
     if(!r.da&&r.db===1)return{en:fb?'Stepdaughter':'Stepson',np:fb?'Chhori':'Chhora'};
     if(!r.da&&r.db===2)return{en:(fb?'Step-granddaughter':'Step-grandson')+` (${sp}\u2019s grandchild)`,np:fb?'Natini':'Nati'};
     if(r.da===1&&r.db===1){
-      if(!fa)return fb?{en:'Sister-in-law (wife’s sister)',np:'Jethi sasu (if older than your wife) or Sali (if younger)'}:{en:'Brother-in-law (wife’s brother)',np:'Jethan (if older than your wife) or Sala (if younger)'};
-      return fb?{en:'Sister-in-law (husband’s sister)',np:'Aamaju (if older than your husband) or Nanda (if younger)'}:{en:'Brother-in-law (husband’s brother)',np:'Jethaju (if older than your husband) or Dewar (if younger)'}}
-    const n=nepali(r.da,r.db,P[b].g,sideOf(s,r.c,r.da),r.da===1&&r.db===2?sideOf(b,r.c,r.db):null);
+      const o=elder(b,s),pk=(x,y,z)=>o===true?x:o===false?y:z;
+      if(!fa)return fb?{en:'Sister-in-law (wife’s sister)',np:pk('Jethi sasu','Sali','Jethi sasu (if older than your wife) or Sali (if younger)')}:{en:'Brother-in-law (wife’s brother)',np:pk('Jethan','Sala','Jethan (if older than your wife) or Sala (if younger)')};
+      return fb?{en:'Sister-in-law (husband’s sister)',np:pk('Aamaju','Nanda','Aamaju (if older than your husband) or Nanda (if younger)')}:{en:'Brother-in-law (husband’s brother)',np:pk('Jethaju','Dewar','Jethaju (if older than your husband) or Dewar (if younger)')}}
+    const n=nepali(r.da,r.db,P[b].g,sideOf(s,r.c,r.da),r.da===1&&r.db===2?sideOf(b,r.c,r.db):null,r.da===1&&r.db===1?elder(b,s):r.da===2&&r.db===1?elder(b,viaParent(s,r.c,2)):null);
     return{en:`${cap(sp)}’s ${t}`,np:n?n+` (same as your ${sp} calls them)`:''}}
   return null}
 const STEP={p:{m:'father',f:'mother'},c:{m:'son',f:'daughter'},s:{m:'husband',f:'wife'}};
@@ -328,7 +333,9 @@ function relBetween(a,b){
   let out;
   if(a===b)out={en:'Same person',np:'',steps:[],same:true};
   else{const steps=route(a,b)||[];const r=blood(a,b);let en,np='',common=null;
-    if(r){en=cap(term(r.da,r.db,P[b].g));np=nepali(r.da,r.db,P[b].g,sideOf(a,r.c,r.da),r.da===1&&r.db===2?sideOf(b,r.c,r.db):null);if(r.da&&r.db)common=r.c}
+    if(r){const old=r.da===1&&r.db===1?elder(b,a):r.da===2&&r.db===1?elder(b,viaParent(a,r.c,2)):null;
+      en=cap(term(r.da,r.db,P[b].g));if(r.da===1&&r.db===1&&old!==null)en=(old?'Older ':'Younger ')+term(1,1,P[b].g);
+      np=nepali(r.da,r.db,P[b].g,sideOf(a,r.c,r.da),r.da===1&&r.db===2?sideOf(b,r.c,r.db):null,old);if(r.da&&r.db)common=r.c}
     else if(sps(a).includes(b)){en=P[b].g==='f'?'Wife':'Husband';np=P[b].g==='f'?'Shrimati (wife)':'Shriman (husband)'}
     else{const l=inlaw(a,b);if(l){en=l.en;np=l.np}else en=steps.length?'Related through marriage':'No link found yet'}
     out={en,np,steps,common}}
@@ -412,7 +419,7 @@ function renderPanel(){
    </div>`}
 function formPanel(){
   if(mode.kind==='editors')return editorsPanel();
-  const id=sel,k=mode.kind,p=k==='edit'?P[id]:{name:'',alt:'',g:k==='spouse'?(P[id].g==='m'?'f':'m'):'m',born:'',died:'',place:'',notes:'',unsure:false};
+  const id=sel,k=mode.kind,p=k==='edit'?P[id]:{name:'',alt:'',g:k==='spouse'?(P[id].g==='m'?'f':'m'):'m',born:'',died:'',place:'',notes:'',unsure:false,rank:0};
   const titles={edit:'Edit '+label(id),child:'Add a child of '+label(id),spouse:'Add a husband or wife of '+label(id),parent:'Add a parent of '+label(id)};
   const s=sps(id);
   $('panel').innerHTML=`<h2>${esc(titles[k])}</h2>
@@ -422,6 +429,8 @@ function formPanel(){
    <label for="f-g">Gender</label><select id="f-g"><option value="m"${p.g==='m'?' selected':''}>Male</option><option value="f"${p.g==='f'?' selected':''}>Female</option></select>
    ${k==='child'&&s.length?`<label for="f-op">Other parent</label><select id="f-op">${s.map(x=>`<option value="${esc(x)}">${esc(label(x))}</option>`).join('')}<option value="">Not known</option></select>`:''}
    <div class="two"><div><label for="f-born">Born</label><input id="f-born" value="${esc(p.born)}" placeholder="e.g. 2041 BS"></div><div><label for="f-died">Died</label><input id="f-died" value="${esc(p.died)}"></div></div>
+   <label for="f-rank">Birth order among brothers and sisters</label><select id="f-rank"><option value="0">Not set</option>${[1,2,3,4,5,6,7,8,9,10].map(i=>`<option value="${i}"${p.rank===i?' selected':''}>${i===1?'1st (eldest)':i===2?'2nd':i===3?'3rd':i+'th'}</option>`).join('')}</select>
+   <p class="sub" style="margin:4px 0 0">Only used to pick words like Dai or Bhai. No dates are needed.</p>
    <label for="f-place">Place</label><input id="f-place" value="${esc(p.place)}" placeholder="Village, town or country">
    <label for="f-notes">Notes</label><textarea id="f-notes" rows="3">${esc(p.notes)}</textarea>
    <label class="ck"><input id="f-uns" type="checkbox"${p.unsure?' checked':''}> Not sure about these details</label>
@@ -535,7 +544,7 @@ function renderRelate(){
     ${back.np?`<div class="rnp"><span class="flag">Nepali</span> ${esc(whoCap(b))} ${isYou(b)?'call':'calls'} ${esc(isYou(a)?'you':label(a))}: <b>${esc(back.np)}</b></div>`:''}
    </div>`}
    <div class="acts" style="justify-content:center"><button type="button" class="btn" data-person="${esc(b)}">Show ${esc(first(b))} in the tree</button><button type="button" class="btn" id="pkSwap2">Swap the two</button></div>
-   <p class="sub rnote">Older/younger words (like Dai or Bhai) depend on who was born first, which the tree doesn’t record yet.</p>`;
+   ${/\(if (older|younger)/.test(r.np+back.np)?'<p class="sub rnote">Set the birth order of brothers and sisters (Edit → Birth order) to get the exact word.</p>':''}`;
   $('pkSwap2').onclick=()=>$('pkSwap').click()}
 
 /* ---------- actions & writes ---------- */
@@ -556,7 +565,7 @@ function act(a,who){
     $('panel').querySelector('.acts:last-of-type').outerHTML=`<div class="warn">Remove ${esc(label(sel))} from the tree? Their links to other people go too.</div><div class="acts"><button class="btn pri" type="button" data-act="delyes">Yes, remove</button><button class="btn" type="button" data-act="cancel">Keep</button></div>`;return}
   if(a==='delyes')del(sel)}
 $('panel').addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='edf')addEditor();else submit()});
-const docOf=p=>{const{id,...d}=p;return d};
+const docOf=p=>{const{id,...d}=p;if(!d.rank)delete d.rank;return d};
 const saveErr=e=>toast(e&&e.code==='permission-denied'?'Not saved: your account isn’t allowed to edit.':'Not saved: '+(e&&(e.code||e.message)||e));
 async function put(list,removeId){if(!canWrite){noEdit();return false}
   try{const b=F.writeBatch(fs);list.forEach(p=>b.set(F.doc(fs,'people',p.id),docOf(p)));if(removeId)b.delete(F.doc(fs,'people',removeId));await b.commit();return true}
@@ -569,7 +578,7 @@ async function del(id){
 function newId(name){return(name.toLowerCase().replace(/[^a-z]+/g,'').slice(0,12)||'p')+'-'+Math.random().toString(36).slice(2,6)}
 async function submit(){
   const v=i=>($(i)?.value||'').trim();
-  const data={name:v('f-name'),alt:v('f-alt'),g:v('f-g')==='f'?'f':'m',born:v('f-born'),died:v('f-died'),place:v('f-place'),notes:v('f-notes'),unsure:$('f-uns').checked};
+  const data={name:v('f-name'),alt:v('f-alt'),g:v('f-g')==='f'?'f':'m',born:v('f-born'),died:v('f-died'),place:v('f-place'),notes:v('f-notes'),unsure:$('f-uns').checked,rank:+($('f-rank')?.value||0)};
   const k=mode.kind,id=sel;let writes=[];
   if(k==='edit')writes=[{...P[id],...data}];
   else{const nid=newId(data.name);const np=norm(nid,{...data,o:Date.now()});
