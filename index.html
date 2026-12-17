@@ -121,6 +121,40 @@ form input,form select,form textarea{width:100%;font-size:16px;padding:10px 12px
 form .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 form .ck{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px;margin-top:14px}
 form .ck input{width:20px;height:20px}
+/* relate view */
+#relate{display:none;max-width:760px;margin:0 auto;padding:18px 18px 60px}
+.rh{font:600 30px/1.1 Fraunces,Georgia,serif;margin:0;text-align:center}
+.rsub{text-align:center;margin:6px 0 18px}
+.pickers{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:end;background:var(--panel);border:1px solid var(--edge);border-radius:22px;padding:18px}
+.pk label{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bottom:6px}
+.pkbox{position:relative}
+.pk input{width:100%;height:50px;border-radius:14px;border:1.5px solid var(--edge);background:var(--bg);padding:0 14px;font-size:17px;font-weight:600}
+.pk input:focus{outline:none;border-color:var(--blue)}
+.pkres{position:absolute;top:54px;left:0;right:0;max-height:320px;overflow-y:auto;background:var(--panel);border:1px solid var(--edge);border-radius:14px;box-shadow:0 14px 40px #0004;z-index:15}
+.pkres button{display:flex;justify-content:space-between;gap:10px;width:100%;padding:11px 14px;border:0;background:none;text-align:left}
+.pkres button:hover{background:var(--soft)}
+.pkres small{color:var(--mute);text-align:right}
+.pkempty{padding:12px 14px;color:var(--mute)}
+.btn.sm{min-height:34px;margin-top:8px;font-size:14px}
+.btn.swap{width:48px;height:50px;font-size:22px;padding:0;margin-bottom:42px}
+.rhint{text-align:center;color:var(--ink);padding:40px 10px;font-size:17px}
+.rcard{background:var(--panel);border:1px solid var(--edge);border-radius:22px;padding:22px;margin-top:16px;text-align:center}
+.rline{color:var(--mute);font-size:16px}
+.rbig{font:600 36px/1.15 Fraunces,Georgia,serif;color:var(--red);margin:6px 0 12px}
+.rmid{font:600 24px/1.2 Fraunces,Georgia,serif;margin:4px 0 10px}
+.rnp{display:inline-block;background:var(--soft);border-radius:14px;padding:10px 16px;font-size:17px}
+.rnp b{font-size:19px}
+.flag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:var(--red);color:#fff;border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:2px}
+.rcommon{margin:14px 0 0;color:var(--mute)}
+.rhow{margin:18px 0 8px;font-size:13px;font-weight:600;color:var(--mute)}
+.rchain{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px}
+.rnode{border:1.5px solid var(--edge);background:var(--card);border-radius:12px;padding:6px 12px;font-weight:600}
+.rnode.link:hover{border-color:var(--mute)}
+.rstep{font-size:13px;color:var(--mute)}
+.rstep::before{content:"→ "}
+.rcard.rev{background:var(--soft);border-style:dashed}
+.rnote{text-align:center;margin-top:18px}
+@media(max-width:640px){.pickers{grid-template-columns:1fr;padding:14px}.btn.swap{margin:0 auto;height:40px;width:60px}.rbig{font-size:28px}#relate{padding:14px 10px 50px}}
 /* list view */
 #list{display:none;max-width:1000px;margin:0 auto;padding:16px 18px 60px}
 .lhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
@@ -161,7 +195,8 @@ aside:empty{display:none}
   <h1>Kattel family tree</h1>
   <div class="tabs" role="tablist">
    <button type="button" id="tabX" class="on" role="tab">Family tree</button>
-   <button type="button" id="tabL" role="tab">Everyone (list)</button>
+   <button type="button" id="tabL" role="tab">Everyone</button>
+   <button type="button" id="tabR" role="tab">How related?</button>
   </div>
   <div class="grow"></div>
   <div class="searchbox">
@@ -178,6 +213,19 @@ aside:empty{display:none}
  <section id="stage"><div id="loading">Loading the family tree…</div></section>
  <aside id="panel" aria-live="polite"></aside>
 </main>
+<section id="relate">
+ <h2 class="rh">How are we related?</h2>
+ <p class="sub rsub">Pick two people to see how they&#39;re related and what they call each other, in English and Nepali.</p>
+ <div class="pickers">
+  <div class="pk"><label for="pkA">Who&#39;s asking</label>
+   <div class="pkbox"><input id="pkA" type="text" autocomplete="off" placeholder="Type a name…"><div class="pkres" id="pkAres" hidden></div></div>
+   <button type="button" class="btn sm" id="pkMe">Use me</button></div>
+  <button type="button" class="btn swap" id="pkSwap" aria-label="Swap the two people" title="Swap">⇅</button>
+  <div class="pk"><label for="pkB">About this person</label>
+   <div class="pkbox"><input id="pkB" type="text" autocomplete="off" placeholder="Type a name…"><div class="pkres" id="pkBres" hidden></div></div></div>
+ </div>
+ <div id="rres"></div>
+</section>
 <section id="list">
  <div class="lhead"><p id="lstats">Everyone in the family, oldest generation first.</p>
   <div style="display:flex;gap:8px"><button class="btn" type="button" id="openAll">Open all</button><button class="btn" type="button" id="closeAll">Close all</button></div></div>
@@ -230,26 +278,43 @@ function term(da,db,g){const f=g==='f';
   const deg=Math.min(da,db)-1,rem=Math.abs(da-db);
   return(ORD[deg]||deg+'th')+' cousin'+(rem?' '+(rem===1?'once':rem===2?'twice':rem+' times')+' removed':'')}
 function sideOf(a,c,da){if(da<1)return null;for(const p of par(a)){if(p===c)return P[p].g;const u=ups(p);if(u.has(c)&&u.get(c)===da-1)return P[p].g}return null}
-function nepali(da,db,g,side){const f=g==='f';
+function nepali(da,db,g,side,kidSide){const f=g==='f';
   if(!da&&db===1)return f?'Chhori':'Chhora';
   if(!da&&db===2)return f?'Natini':'Nati';
+  if(!da&&db===3)return f?'Panatini':'Panati';
   if(!db&&da===1)return f?'Aama':'Buwa';
   if(!db&&da===2)return f?'Hajuraama':'Hajurbuwa';
   if(!db&&da===3)return f?'Jiju aama':'Jiju buwa';
-  if(da===1&&db===1)return f?'Didi (elder) or Bahini (younger)':'Dai (elder) or Bhai (younger)';
-  if(da===2&&db===1){if(side==='m')return f?'Phupu':'Thulobuwa (elder) or Kaka (younger)';if(side==='f')return f?'Thulima (elder) or Sanima (younger)':'Mama'}
+  if(da===1&&db===1)return f?'Didi (if older) or Bahini (if younger)':'Dai (if older) or Bhai (if younger)';
+  if(da===1&&db===2){if(kidSide==='m')return f?'Bhatiji':'Bhatija';if(kidSide==='f')return f?'Bhanji':'Bhanja';return f?'Bhatiji or Bhanji':'Bhatija or Bhanja'}
+  if(da===2&&db===1){if(side==='m')return f?'Phupu':'Thulobuwa (if older than your father) or Kaka (if younger)';if(side==='f')return f?'Thulima (if older than your mother) or Sanima (if younger)':'Mama';return f?'Phupu or Thulima/Sanima':'Kaka/Thulobuwa or Mama'}
+  if(da===1&&db===3)return f?'Natini':'Nati';
+  if(da===3&&db===1)return f?'Hajuraama (grandparent’s sister)':'Hajurbuwa (grandparent’s brother)';
   if(da===db&&da>1)return f?'Didi or Bahini (cousin)':'Dai or Bhai (cousin)';
+  if(db===da+1&&da>1)return f?'Bhatiji or Bhanji (cousin’s daughter)':'Bhatija or Bhanja (cousin’s son)';
+  if(da===db+1&&db>1)return f?'Phupu, Thulima or Sanima (parent’s cousin)':'Kaka, Thulobuwa or Mama (parent’s cousin)';
   return''}
 function inlaw(a,b){
-  for(const s of sps(b)){const r=blood(a,s);if(!r)continue;const t=term(r.da,r.db,P[s].g),f=P[b].g==='f';let en=null,np='';
-    if(!r.da&&r.db===1){en=f?'Daughter-in-law':'Son-in-law';np=f?'Buhari':'Jwai'}
-    else if(r.da===1&&r.db===1){en=f?'Sister-in-law':'Brother-in-law';np=f?'Bhauju (elder brother’s wife) or Buhari':'Bhinaju (elder sister’s husband) or Jwai'}
-    else if(r.da===2&&r.db===1){const side=sideOf(a,r.c,2);en=f?'Aunt (by marriage)':'Uncle (by marriage)';if(side==='m')np=f?'Thulima or Kaki':'Phupaju';else if(side==='f')np=f?'Maiju':'Thulobuwa or Sanobuwa'}
-    else if(!r.db&&r.da){en=r.da===1?(f?'Stepmother':'Stepfather'):(f?'Grandmother (by marriage)':'Grandfather (by marriage)')}
-    return{en:en||`${cap(t)}’s ${f?'wife':'husband'}`,np}}
-  for(const s of sps(a)){const r=blood(s,b);if(!r)continue;const t=term(r.da,r.db,P[b].g);
-    if(r.da===1&&!r.db)return{en:P[b].g==='f'?'Mother-in-law':'Father-in-law',np:P[b].g==='f'?'Sasu':'Sasura'};
-    return{en:`Your ${P[s].g==='f'?'wife':'husband'}’s ${t}`,np:''}}
+  const fb=P[b].g==='f',fa=P[a].g==='f';
+  for(const s of sps(b)){const r=blood(a,s);if(!r)continue;const t=term(r.da,r.db,P[s].g);let en=null,np='';
+    if(!r.da&&r.db===1){en=fb?'Daughter-in-law':'Son-in-law';np=fb?'Buhari':'Jwai'}
+    else if(!r.da&&r.db===2){en=fb?'Granddaughter-in-law':'Grandson-in-law';np=fb?'Nati buhari':'Natini jwai'}
+    else if(r.da===1&&r.db===1){en=fb?'Sister-in-law (brother’s wife)':'Brother-in-law (sister’s husband)';np=fb?'Bhauju (older brother’s wife) or Buhari (younger brother’s wife)':'Bhinaju (older sister’s husband) or Jwai (younger sister’s husband)'}
+    else if(r.da===1&&r.db===2){en=fb?'Nephew’s wife':'Niece’s husband';np=fb?'Buhari':'Jwai'}
+    else if(r.da===2&&r.db===1){const side=sideOf(a,r.c,2);en=fb?'Aunt (uncle’s wife)':'Uncle (aunt’s husband)';if(side==='m')np=fb?'Thulima or Kaki':'Phupaju';else if(side==='f')np=fb?'Maiju':'Thulobuwa or Sanobuwa';else np=fb?'Kaki or Maiju':'Phupaju'}
+    else if(r.da===3&&r.db===1){en=fb?'Great-aunt (great-uncle\u2019s wife)':'Great-uncle (great-aunt\u2019s husband)';np=fb?'Hajuraama':'Hajurbuwa'}
+    else if(r.da===r.db&&r.da>1){en=fb?'Cousin’s wife':'Cousin’s husband';np=fb?'Bhauju or Buhari':'Bhinaju or Jwai'}
+    else if(!r.db&&r.da){en=r.da===1?(fb?'Stepmother':'Stepfather'):(fb?'Grandmother (by marriage)':'Grandfather (by marriage)');np=r.da===1?(fb?'Aama':'Buwa'):r.da===2?(fb?'Hajuraama':'Hajurbuwa'):''}
+    return{en:en||`${cap(t)}’s ${fb?'wife':'husband'}`,np}}
+  for(const s of sps(a)){const r=blood(s,b);if(!r)continue;const t=term(r.da,r.db,P[b].g),sp=fa?'husband':'wife';
+    if(r.da===1&&!r.db)return{en:(fb?'Mother-in-law':'Father-in-law')+` (${sp}’s ${fb?'mother':'father'})`,np:fb?'Sasu':'Sasura'};
+    if(!r.da&&r.db===1)return{en:fb?'Stepdaughter':'Stepson',np:fb?'Chhori':'Chhora'};
+    if(!r.da&&r.db===2)return{en:(fb?'Step-granddaughter':'Step-grandson')+` (${sp}\u2019s grandchild)`,np:fb?'Natini':'Nati'};
+    if(r.da===1&&r.db===1){
+      if(!fa)return fb?{en:'Sister-in-law (wife’s sister)',np:'Jethi sasu (if older than your wife) or Sali (if younger)'}:{en:'Brother-in-law (wife’s brother)',np:'Jethan (if older than your wife) or Sala (if younger)'};
+      return fb?{en:'Sister-in-law (husband’s sister)',np:'Aamaju (if older than your husband) or Nanda (if younger)'}:{en:'Brother-in-law (husband’s brother)',np:'Jethaju (if older than your husband) or Dewar (if younger)'}}
+    const n=nepali(r.da,r.db,P[b].g,sideOf(s,r.c,r.da),r.da===1&&r.db===2?sideOf(b,r.c,r.db):null);
+    return{en:`${cap(sp)}’s ${t}`,np:n?n+` (same as your ${sp} calls them)`:''}}
   return null}
 const STEP={p:{m:'father',f:'mother'},c:{m:'son',f:'daughter'},s:{m:'husband',f:'wife'}};
 function route(a,b){const prev=new Map([[a,null]]);const q=[a];
@@ -257,16 +322,18 @@ function route(a,b){const prev=new Map([[a,null]]);const q=[a];
     for(const [y,t] of [...par(x).map(y=>[y,'p']),...kids(x).map(y=>[y,'c']),...sps(x).map(y=>[y,'s'])])if(!prev.has(y)){prev.set(y,[x,t]);q.push(y)}}
   if(!prev.has(b))return null;const out=[];let x=b;while(x!==a){const [px,t]=prev.get(x);out.unshift({id:x,t});x=px}return out}
 const relCache=new Map();
-function relation(b){
-  if(!P[me]||!P[b])return null;const key=me+'|'+b;if(relCache.has(key))return relCache.get(key);
+/* How b is related to a: en = English word, np = what a calls b in Nepali, steps = path from a to b, common = shared ancestor */
+function relBetween(a,b){
+  if(!P[a]||!P[b])return null;const key=a+'|'+b;if(relCache.has(key))return relCache.get(key);
   let out;
-  if(b===me)out={en:'You',np:'',steps:[]};
-  else{const steps=route(me,b)||[];const r=blood(me,b);let en,np='';
-    if(r){en=cap(term(r.da,r.db,P[b].g));np=nepali(r.da,r.db,P[b].g,sideOf(me,r.c,r.da))}
-    else if(sps(me).includes(b)){en=P[b].g==='f'?'Your wife':'Your husband'}
-    else{const l=inlaw(me,b);if(l){en=l.en;np=l.np}else en=steps.length?'Related through marriage':'No link found yet'}
-    out={en,np,steps}}
+  if(a===b)out={en:'Same person',np:'',steps:[],same:true};
+  else{const steps=route(a,b)||[];const r=blood(a,b);let en,np='',common=null;
+    if(r){en=cap(term(r.da,r.db,P[b].g));np=nepali(r.da,r.db,P[b].g,sideOf(a,r.c,r.da),r.da===1&&r.db===2?sideOf(b,r.c,r.db):null);if(r.da&&r.db)common=r.c}
+    else if(sps(a).includes(b)){en=P[b].g==='f'?'Wife':'Husband';np=P[b].g==='f'?'Shrimati (wife)':'Shriman (husband)'}
+    else{const l=inlaw(a,b);if(l){en=l.en;np=l.np}else en=steps.length?'Related through marriage':'No link found yet'}
+    out={en,np,steps,common}}
   relCache.set(key,out);return out}
+function relation(b){const r=relBetween(me,b);if(r&&r.same)return{...r,en:'You'};return r}
 
 /* ---------- family view ---------- */
 function card(id,role,size=''){
@@ -339,6 +406,7 @@ function renderPanel(){
     <button class="btn" type="button" data-act="child">Add child</button>
     <button class="btn" type="button" data-act="spouse">Add spouse</button>
     ${ps.length?'':'<button class="btn" type="button" data-act="parent">Add parent</button>'}
+    <button class="btn" type="button" data-act="rel">How related to…?</button>
     ${id!==me?'<button class="btn" type="button" data-act="me">This is me</button>':''}
     <button class="btn bad" type="button" data-act="del">Remove</button>
    </div>`}
@@ -386,11 +454,11 @@ function showFamily(h,s){if(!P[h])return;head=famHead(h);sel=s&&P[s]?s:head;mode
 function showPerson(id){ // their own family if they have children, else the family they grew up in
   if(!P[id])return;if(kids(id).length||!par(id).length)showFamily(id,id);else showFamily(par(id)[0],id)}
 function pick(id){if(!P[id])return;sel=id;mode=null;relCache.clear();renderFamily();renderPanel();if(innerWidth<1000)$('panel').scrollIntoView({behavior:'smooth',block:'start'})}
-function render(){relCache.clear();if(view==='x'){renderFamily();renderPanel()}else renderList()}
-function setView(v,quiet){view=v;$('tabX').classList.toggle('on',v==='x');$('tabL').classList.toggle('on',v==='l');
+function render(){relCache.clear();if(view==='x'){renderFamily();renderPanel()}else if(view==='r')renderRelate();else renderList()}
+function setView(v,quiet){view=v;$('tabX').classList.toggle('on',v==='x');$('tabL').classList.toggle('on',v==='l');$('tabR').classList.toggle('on',v==='r');$('relate').style.display=v==='r'?'block':'none';
   $('explore').style.display=v==='x'?'':'none';$('list').style.display=v==='l'?'block':'none';
   if(v==='l')openPathTo(sel||me);if(!quiet){render();window.scrollTo(0,0)}}
-$('tabX').onclick=()=>setView('x');$('tabL').onclick=()=>setView('l');
+$('tabX').onclick=()=>setView('x');$('tabL').onclick=()=>setView('l');$('tabR').onclick=()=>setView('r');
 
 document.addEventListener('click',e=>{
   const f=e.target.closest('[data-fam]');if(f){const id=f.dataset.fam;showFamily(id,id);return}
@@ -413,6 +481,63 @@ q.addEventListener('keydown',e=>{if(e.key==='Enter')res.querySelector('[data-hit
 res.addEventListener('click',e=>{const b=e.target.closest('[data-hit]');if(!b)return;res.hidden=true;q.value='';q.blur();showPerson(b.dataset.hit)});
 document.addEventListener('click',e=>{if(!e.target.closest('.searchbox'))res.hidden=true});
 
+/* ---------- "How are we related?" tab ---------- */
+let relA=store.get('ft-relA',null),relB=store.get('ft-relB',null);
+const isYou=id=>id===me;
+const whoName=id=>isYou(id)?'you':label(id);
+const whoCap=id=>isYou(id)?'You':label(id);
+const whose=id=>isYou(id)?'your':label(id)+'’s';
+function personHits(s){s=s.trim().toLowerCase();
+  const list=s?order.filter(id=>(P[id].name+' '+P[id].alt+' '+label(id)).toLowerCase().includes(s)):order.filter(id=>P[id].name);
+  return list.sort((x,y)=>label(x).localeCompare(label(y))).slice(0,s?12:300)}
+function setupPicker(inp,box,onPick){
+  const show=()=>{const hits=personHits(inp.dataset.typed==='1'?inp.value:'');
+    box.innerHTML=hits.length?hits.map(id=>{const r=relation(id);return`<button type="button" data-pk="${esc(id)}"><span>${esc(label(id))}</span><small>${esc(r?(id===me?'You':r.en):'')}</small></button>`}).join(''):'<div class="pkempty">No one by that name</div>';
+    box.hidden=false};
+  inp.addEventListener('focus',()=>{inp.dataset.typed='0';inp.select();show()});
+  inp.addEventListener('input',()=>{inp.dataset.typed='1';show()});
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();box.querySelector('[data-pk]')?.click()}if(e.key==='Escape'){box.hidden=true;inp.blur()}});
+  box.addEventListener('mousedown',e=>e.preventDefault());
+  box.addEventListener('click',e=>{const b=e.target.closest('[data-pk]');if(!b)return;box.hidden=true;inp.blur();onPick(b.dataset.pk)});
+  inp.addEventListener('blur',()=>setTimeout(()=>{box.hidden=true;inp.value=inp.dataset.chosen||''},120))}
+function pickA(id){relA=id;store.set('ft-relA',id);renderRelate()}
+function pickB(id){relB=id;store.set('ft-relB',id);renderRelate()}
+setupPicker($('pkA'),$('pkAres'),pickA);
+setupPicker($('pkB'),$('pkBres'),pickB);
+$('pkMe').onclick=()=>{if(P[me])pickA(me)};
+$('pkSwap').onclick=()=>{const t=relA;relA=relB;relB=t;store.set('ft-relA',relA);store.set('ft-relB',relB);renderRelate()};
+function openRelate(a,b){if(a)relA=a;if(b)relB=b;store.set('ft-relA',relA);store.set('ft-relB',relB);setView('r')}
+function chainHTML(a,steps){
+  return`<div class="rchain"><span class="rnode">${esc(whoCap(a))}</span>${steps.map(s=>`<span class="rstep">${STEP[s.t][P[s.id].g]}</span><button type="button" class="rnode link" data-person="${esc(s.id)}">${esc(label(s.id))}</button>`).join('')}</div>`}
+function renderRelate(){
+  if(!P[relA])relA=P[me]?me:null;if(relB&&!P[relB])relB=null;
+  const a=relA,b=relB;
+  $('pkA').value=$('pkA').dataset.chosen=a?(isYou(a)?label(a)+' (you)':label(a)):'';
+  $('pkB').value=$('pkB').dataset.chosen=b?(isYou(b)?label(b)+' (you)':label(b)):'';
+  const out=$('rres');
+  if(!order.length){out.innerHTML='';return}
+  if(!a||!b){out.innerHTML=`<div class="rhint">Choose ${a?'the person you’re wondering about':'who’s asking'} above.<br><span class="sub">Tip: tap the box and start typing a name.</span></div>`;return}
+  const r=relBetween(a,b),back=relBetween(b,a);
+  if(r.same){out.innerHTML='<div class="rhint">That’s the same person. Pick someone else in one of the boxes.</div>';return}
+  const none=!r.steps.length;
+  const common=r.common?`<p class="rcommon">Both come from <b>${esc(names([r.common,...sps(r.common)]))}</b>.</p>`:'';
+  out.innerHTML=`
+   <div class="rcard">
+    <div class="rline">${esc(whoCap(b))} ${isYou(b)?'are':'is'} ${esc(whose(a))}</div>
+    <div class="rbig">${esc(none?'Not linked in the tree yet':r.en)}</div>
+    ${r.np?`<div class="rnp"><span class="flag">Nepali</span> ${esc(whoCap(a))} ${isYou(a)?'call':'calls'} ${esc(isYou(b)?'you':label(b))}: <b>${esc(r.np)}</b></div>`:''}
+    ${common}
+    ${none?'':`<div class="rhow">How they’re connected</div>${chainHTML(a,r.steps)}`}
+   </div>
+   ${none?'':`<div class="rcard rev">
+    <div class="rline">The other way round: ${esc(whoCap(a))} ${isYou(a)?'are':'is'} ${esc(whose(b))}</div>
+    <div class="rmid">${esc(back.en)}</div>
+    ${back.np?`<div class="rnp"><span class="flag">Nepali</span> ${esc(whoCap(b))} ${isYou(b)?'call':'calls'} ${esc(isYou(a)?'you':label(a))}: <b>${esc(back.np)}</b></div>`:''}
+   </div>`}
+   <div class="acts" style="justify-content:center"><button type="button" class="btn" data-person="${esc(b)}">Show ${esc(first(b))} in the tree</button><button type="button" class="btn" id="pkSwap2">Swap the two</button></div>
+   <p class="sub rnote">Older/younger words (like Dai or Bhai) depend on who was born first, which the tree doesn’t record yet.</p>`;
+  $('pkSwap2').onclick=()=>$('pkSwap').click()}
+
 /* ---------- actions & writes ---------- */
 function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',4200)}
 const noEdit=()=>{
@@ -424,6 +549,7 @@ const noEdit=()=>{
 function act(a,who){
   if(who&&P[who])sel=who;
   if(a==='cancel'){mode=null;renderPanel();return}
+  if(a==='rel'){openRelate(P[me]?me:null,sel);return}
   if(a==='me'){me=sel;store.set('ft-me',me);render();toast('Relationships now show from '+label(me)+'’s point of view.');return}
   if(['edit','child','spouse','parent'].includes(a)){if(!canWrite)return noEdit();mode={kind:a};renderFamily();renderPanel();if(innerWidth<1000)$('panel').scrollIntoView({behavior:'smooth'});return}
   if(a==='del'){if(!canWrite)return noEdit();if(kids(sel).length){toast('Remove or move their children first.');return}
