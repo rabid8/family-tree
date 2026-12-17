@@ -259,10 +259,16 @@ let openL=new Set(store.get('ft-open',[]));
 
 /* ---------- data helpers ---------- */
 const arr=a=>Array.isArray(a)?a.filter(x=>typeof x==='string'):[];
-function norm(id,d){return{id,name:String(d.name||'').trim(),alt:String(d.alt||''),g:d.g==='f'?'f':'m',parents:arr(d.parents),spouses:arr(d.spouses),born:String(d.born||''),died:String(d.died||''),place:String(d.place||''),notes:String(d.notes||''),unsure:!!d.unsure,o:typeof d.o==='number'?d.o:0,rank:Number.isInteger(d.rank)&&d.rank>0?d.rank:0}}
+function norm(id,d){return{id,name:String(d.name||'').trim(),alt:String(d.alt||''),g:d.g==='f'?'f':'m',parents:arr(d.parents),spouses:arr(d.spouses),born:String(d.born||''),died:String(d.died||''),place:String(d.place||''),notes:String(d.notes||''),unsure:!!d.unsure,o:typeof d.o==='number'?d.o:0,rank:Number.isInteger(d.rank)&&d.rank>0?d.rank:0,older:arr(d.older)}}
 const kids=id=>order.filter(k=>P[k].parents.includes(id)).sort((x,y)=>(P[x].rank||99)-(P[y].rank||99));
 /* birth order: true if x is older than y, false if younger, null if not known (needs a shared parent and both set) */
-function elder(x,y){if(!P[x]||!P[y]||!P[x].rank||!P[y].rank||P[x].rank===P[y].rank)return null;if(!par(x).some(p=>par(y).includes(p)))return null;return P[x].rank<P[y].rank}
+const sibOf=(a,b)=>a!==b&&par(a).some(p=>par(b).includes(p));
+const sibsBy=(a,cmp)=>order.filter(s=>sibOf(a,s)&&P[s].rank&&P[a].rank&&cmp(P[s].rank,P[a].rank));
+/* known older: a (or a younger sibling of a) is marked older than b (or an older sibling of b) */
+function knownOlder(a,b){const us=[a,...sibsBy(a,(s,x)=>s>x)],vs=new Set([b,...sibsBy(b,(s,x)=>s<x)]);return us.some(u=>(P[u].older||[]).some(v=>vs.has(v)))}
+function elder(x,y){if(!P[x]||!P[y]||x===y)return null;
+  if(sibOf(x,y)){if(!P[x].rank||!P[y].rank||P[x].rank===P[y].rank)return null;return P[x].rank<P[y].rank}
+  if(knownOlder(x,y))return true;if(knownOlder(y,x))return false;return null}
 /* a's parent through whom a descends from c (c is da generations up) */
 function viaParent(a,c,da){for(const p of par(a)){if(p===c)return p;const u=ups(p);if(u.has(c)&&u.get(c)===da-1)return p}return null}
 const par=id=>P[id]?P[id].parents.filter(x=>P[x]):[];
@@ -307,7 +313,7 @@ function nepali(da,db,g,side,kidSide,old){const f=g==='f';
   if(da===2&&db===1){if(side==='m')return f?'Phupu':old===true?'Thulobuwa':old===false?'Kaka':'Thulobuwa (if older than your father) or Kaka (if younger)';if(side==='f')return f?(old===true?'Thulima':old===false?'Sanima':'Thulima (if older than your mother) or Sanima (if younger)'):'Mama';return f?'Phupu or Thulima/Sanima':'Kaka/Thulobuwa or Mama'}
   if(da===1&&db===3)return f?'Natini':'Nati';
   if(da===3&&db===1)return f?'Hajuraama (grandparent’s sister)':'Hajurbuwa (grandparent’s brother)';
-  if(da===db&&da>1)return f?'Didi or Bahini (cousin)':'Dai or Bhai (cousin)';
+  if(da===db&&da>1){if(old===true)return f?'Didi (cousin)':'Dai (cousin)';if(old===false)return f?'Bahini (cousin)':'Bhai (cousin)';return f?'Didi or Bahini (cousin)':'Dai or Bhai (cousin)'}
   if(db===da+1&&da>1)return f?'Bhatiji or Bhanji (cousin’s daughter)':'Bhatija or Bhanja (cousin’s son)';
   if(da===db+1&&db>1)return f?'Phupu, Thulima or Sanima (parent’s cousin)':'Kaka, Thulobuwa or Mama (parent’s cousin)';
   return''}
@@ -350,8 +356,8 @@ function relBetween(a,b){
   let out;
   if(a===b)out={en:'Same person',np:'',steps:[],same:true};
   else{const steps=route(a,b)||[];const r=blood(a,b);let en,np='',common=null;
-    if(r){const old=r.da===1&&r.db===1?elder(b,a):r.da===2&&r.db===1?elder(b,viaParent(a,r.c,2)):null;
-      en=cap(term(r.da,r.db,P[b].g));if(r.da===1&&r.db===1&&old!==null)en=(old?'Older ':'Younger ')+term(1,1,P[b].g);
+    if(r){const old=r.da===r.db&&r.da>=1?elder(b,a):r.da===2&&r.db===1?elder(b,viaParent(a,r.c,2)):null;
+      en=cap(term(r.da,r.db,P[b].g));if(r.da===1&&r.db===1&&old!==null)en=(old?'Older ':'Younger ')+term(1,1,P[b].g);else if(r.da===r.db&&r.da>1&&old!==null)en+=old?' (older)':' (younger)';
       np=nepali(r.da,r.db,P[b].g,sideOf(a,r.c,r.da),r.da===1&&r.db===2?sideOf(b,r.c,r.db):null,old);if(r.da&&r.db)common=r.c}
     else if(sps(a).includes(b)){en=P[b].g==='f'?'Wife':'Husband';np=P[b].g==='f'?'Shrimati (wife)':'Shriman (husband)'}
     else{const l=inlaw(a,b);if(l){en=l.en;np=l.np}else en=steps.length?chainWords(steps):'No link found yet'}
@@ -583,7 +589,7 @@ function act(a,who){
     $('panel').querySelector('.acts:last-of-type').outerHTML=`<div class="warn">Remove ${esc(label(sel))} from the tree? Their links to other people go too.</div><div class="acts"><button class="btn pri" type="button" data-act="delyes">Yes, remove</button><button class="btn" type="button" data-act="cancel">Keep</button></div>`;return}
   if(a==='delyes')del(sel)}
 $('panel').addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='edf')addEditor();else if(e.target.id==='cdf')makeCode();else submit()});
-const docOf=p=>{const{id,...d}=p;if(!d.rank)delete d.rank;return d};
+const docOf=p=>{const{id,...d}=p;if(!d.rank)delete d.rank;if(!d.older||!d.older.length)delete d.older;return d};
 const saveErr=e=>toast(e&&e.code==='permission-denied'?'Not saved: your account isn’t allowed to edit.':'Not saved: '+(e&&(e.code||e.message)||e));
 async function put(list,removeId){if(!canWrite){noEdit();return false}
   try{const b=F.writeBatch(fs);list.forEach(p=>b.set(F.doc(fs,'people',p.id),docOf(p)));if(removeId)b.delete(F.doc(fs,'people',removeId));await b.commit();return true}
